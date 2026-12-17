@@ -1,0 +1,27 @@
+name: Trigger Airflow after main update
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  trigger-airflow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger DataOps DAG
+        env:
+          AIRFLOW_API_URL: ${{ secrets.AIRFLOW_API_URL }}
+          AIRFLOW_USERNAME: ${{ secrets.AIRFLOW_USERNAME }}
+          AIRFLOW_PASSWORD: ${{ secrets.AIRFLOW_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$AIRFLOW_API_URL"
+          test -n "$AIRFLOW_USERNAME"
+          test -n "$AIRFLOW_PASSWORD"
+
+          curl --fail-with-body --silent --show-error \
+            --user "$AIRFLOW_USERNAME:$AIRFLOW_PASSWORD" \
+            --header "Content-Type: application/json" \
+            --request POST \
+            --data '{"conf":{"source":"github-main-push"}}' \
+            "${AIRFLOW_API_URL%/}/api/v2/dags/dataops_dirty_transactions_pipeline/dagRuns"
